@@ -1,0 +1,22 @@
+# Repo PÚBLICO (GitHub Pages): sólo van index.html, sw.js, manifest, íconos y README.
+# Nada de datos, claves ni archivos de trabajo.
+.claude/
+node_modules/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+creds*.json
+*credentials*.json
+*client_secret*.json
+*token*.json
+.clasprc.json
+secrets/
+data/
+*.xlsx
+*.xls
+*.csv
+*.jsonl
+*.zip
+*.log
