@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Remito Powell v38 · copia publicada sin comentarios -->
+<!-- Remito Powell v39 · copia publicada sin comentarios -->
 <html lang="es">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Remito Powell v38</title>
+  <title>Remito Powell v39</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"/>
   <link rel="manifest" href="manifest.webmanifest"/>
   <link rel="apple-touch-icon" href="icon-192.png"/>
@@ -160,6 +160,20 @@
     .chip{width:auto;cursor:pointer;border:1px solid var(--eq-border);background:var(--card);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:.85rem;font-weight:500;transition:all .15s;line-height:1.1}
     .chip:hover{background:var(--accent);border-color:var(--accent);color:#fff;transform:translateY(-1px);box-shadow:var(--shadow-sm)}
     .chip-per:hover{background:var(--ok);border-color:var(--ok)}
+    .soy-box{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--eq-bg);border:1px solid var(--eq-border);border-radius:12px;padding:10px 14px;margin-bottom:16px;font-size:.92rem}
+    .soy-box b{font-weight:700}
+    .soy-box .btn{width:auto;padding:6px 12px;font-size:.85rem}
+    .soy-box input{flex:1 1 160px;min-width:0}
+    .soy-box.vacio{border-style:dashed;border-color:var(--accent)}
+    .side-tag{display:inline-block;margin-left:8px;font-size:.75rem;font-weight:600;padding:2px 9px;border-radius:999px;vertical-align:middle;background:var(--eq-bg);border:1px solid var(--eq-border);color:var(--muted)}
+    .side-tag.cli{color:var(--accent);border-color:var(--accent)}
+    .side-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+    .side-chips:empty{display:none}
+    .chip.on{background:var(--ok);border-color:var(--ok);color:#fff}
+    .chip-nuevo{border-style:dashed;color:var(--muted)}
+    .semi-chk{display:flex;align-items:center;gap:10px;font-size:1rem;cursor:pointer;padding:10px 12px;border:1px solid var(--eq-border);border-radius:10px;background:var(--card)}
+    .semi-chk input{width:22px;height:22px;flex:none;margin:0}
+    .semi-chk small{color:var(--muted)}
 
     #printable{display:none}
     #printable .sheet{width:210mm;padding:10mm;background:#fff;color:#111;font-family:Inter,system-ui,Arial}
@@ -509,34 +523,38 @@
 
       <div class="wizard-content" data-step="3">
         <h2 style="margin-bottom:16px">✍️ Firmas y Vehículo</h2>
-        <div id="catChips" style="display:none"></div>
+        <div id="soyBox" class="soy-box"></div>
 
         <div class="sig-grid">
           <div>
-            <h3 style="font-size:1rem;margin-bottom:10px">RECIBIÓ EQUIPO</h3>
+            <h3 style="font-size:1rem;margin-bottom:10px">RECIBIÓ EQUIPO<span class="side-tag" id="tagRec"></span></h3>
+            <div class="side-chips" id="perChipsRec"></div>
             <canvas id="sigRecibio" class="signature"></canvas>
             <button type="button" data-clear="sigRecibio" class="btn" style="margin:10px 0">🧹 Limpiar</button>
             <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
               <div class="ac-wrap"><label>DNI</label><input id="dniRecibio" autocomplete="off"/><div class="ac-list" id="acRecibio"></div></div>
-              <div><label>Aclaración</label><input id="aclRecibio"/></div>
+              <div class="ac-wrap"><label>Aclaración</label><input id="aclRecibio" autocomplete="off"/><div class="ac-list" id="acAclRec"></div></div>
             </div>
           </div>
           <div>
-            <h3 style="font-size:1rem;margin-bottom:10px">ENTREGÓ EQUIPO</h3>
+            <h3 style="font-size:1rem;margin-bottom:10px">ENTREGÓ EQUIPO<span class="side-tag" id="tagEnt"></span></h3>
+            <div class="side-chips" id="perChipsEnt"></div>
             <canvas id="sigEntrego" class="signature"></canvas>
             <button type="button" data-clear="sigEntrego" class="btn" style="margin:10px 0">🧹 Limpiar</button>
             <div class="grid" style="grid-template-columns:1fr 1fr;gap:10px">
               <div class="ac-wrap"><label>DNI</label><input id="dniEntrego" autocomplete="off"/><div class="ac-list" id="acEntrego"></div></div>
-              <div><label>Aclaración</label><input id="aclEntrego"/></div>
+              <div class="ac-wrap"><label>Aclaración</label><input id="aclEntrego" autocomplete="off"/><div class="ac-list" id="acAclEnt"></div></div>
             </div>
           </div>
         </div>
 
         <h3 style="font-size:1rem;margin-bottom:10px">🚚 Vehículo de transporte</h3>
+        <div class="side-chips" id="vehChips"></div>
         <div class="grid">
-          <div class="col-12 ac-wrap"><label>Descripción</label><input id="vehiculo" autocomplete="off" placeholder="Ej: Camión Ford F-100"/><div class="ac-list" id="acVehiculo"></div></div>
+          <div class="col-6 ac-wrap"><label>Dominio (del tractor)</label><input id="dominio" placeholder="AAA123" autocomplete="off" autocapitalize="characters"/><div class="ac-list" id="acDominio"></div></div>
           <div class="col-6"><label>Marca</label><input id="marca"/></div>
-          <div class="col-6"><label>Dominio</label><input id="dominio" placeholder="AAA123"/></div>
+          <div class="col-12 ac-wrap"><label>Descripción</label><input id="vehiculo" autocomplete="off" placeholder="Ej: Camión Ford F-100"/><div class="ac-list" id="acVehiculo"></div></div>
+          <div class="col-12"><label class="semi-chk"><input type="checkbox" id="conSemi"/> 🚛 Vino con semi <small>(la patente de arriba es la del tractor)</small></label></div>
         </div>
       </div>
 
@@ -561,7 +579,7 @@
     </form>
   </div>
 
-  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v38 — fotos guiadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
+  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v39 — fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
 </div>
 
 <div id="printable"></div>
@@ -991,17 +1009,59 @@ function mergeClientes(){
   return Object.values(map);
 }
 
-function vehiculosScoped(){
+const soloDig=v=>String(v||'').replace(/\D/g,'');
+const mismoCli=(a,b)=>String(a||'').trim().toLowerCase()===String(b||'').trim().toLowerCase();
+function dniDePowell(){
+  const cnt={},out={};
+  Object.keys(CAT.catalogo||{}).forEach(c=>{
+    const vistos={};
+    ((CAT.catalogo[c]||{}).personas||[]).forEach(p=>{const d=soloDig(p.dni);if(d&&!vistos[d]){vistos[d]=1;cnt[d]=(cnt[d]||0)+1;}});
+  });
+  Object.keys(cnt).forEach(d=>{if(cnt[d]>=3)out[d]=1;});
+  const op=soloDig(loadOperador().dni); if(op)out[op]=1;
+  return out;
+}
+function personasCliente(){
+  const cli=(CAT.catalogo||{})[clienteActual]; const clp=(cli&&cli.personas)||[];
+  const pw=dniDePowell(), seen={}, out=[];
+  clp.concat(loadPersonas().filter(p=>mismoCli(p.cli,clienteActual))).forEach(p=>{
+    const k=soloDig(p.dni)||String(p.acl||'').toLowerCase(); if(!k||seen[k]||pw[soloDig(p.dni)])return; seen[k]=1; out.push(p);
+  });
+  return out;
+}
+function vehiculosCliente(){
   const cli=(CAT.catalogo||{})[clienteActual]; const clv=(cli&&cli.vehiculos)||[];
+  const seen={}, out=[];
+  clv.concat(loadVehiculos().filter(v=>mismoCli(v.cli,clienteActual))).forEach(v=>{
+    const k=((v.dominio||v.vehiculo)||'').toLowerCase(); if(!k||seen[k])return; seen[k]=1; out.push(v);
+  });
+  return out;
+}
+function vehiculosScoped(){
   const seen={},out=[];
-  clv.concat(loadVehiculos()).forEach(v=>{const k=((v.dominio||v.vehiculo)||'').toLowerCase();if(!k||seen[k])return;seen[k]=1;out.push(v);});
+  vehiculosCliente().concat(loadVehiculos()).forEach(v=>{const k=((v.dominio||v.vehiculo)||'').toLowerCase();if(!k||seen[k])return;seen[k]=1;out.push(v);});
   return out;
 }
 function personasScoped(){
-  const cli=(CAT.catalogo||{})[clienteActual]; const clp=(cli&&cli.personas)||[];
-  const seen={},out=[];
-  clp.concat(loadPersonas()).forEach(p=>{const k=(p.dni||'').toLowerCase();if(!k||seen[k])return;seen[k]=1;out.push(p);});
+  const pw=dniDePowell(), seen={}, out=[];
+  personasCliente().concat(loadPersonas()).forEach(p=>{const k=soloDig(p.dni);if(!k||seen[k]||pw[k])return;seen[k]=1;out.push(p);});
   return out;
+}
+const SEMI_SUF=' · con semi';
+function vehConSemi(desc,semi){desc=String(desc||'').replace(/\s*·\s*con semi$/i,'');return semi?desc.slice(0,120-SEMI_SUF.length)+SEMI_SUF:desc;}
+function vehSinSemi(desc){const m=/\s*·\s*con semi$/i.test(String(desc||''));return{desc:String(desc||'').replace(/\s*·\s*con semi$/i,''),semi:m||false};}
+function elegirVehiculo(v){
+  const x=vehSinSemi(v.vehiculo);
+  $('#vehiculo').value=x.desc; $('#marca').value=v.marca||''; $('#dominio').value=fmtPatente(v.dominio||'');
+  $('#conSemi').checked=!!(v.semi||x.semi);
+  pintarVehChips();
+}
+function ladoCliente(){return $('#mov').value==='Entrada'?'Ent':'Rec';}
+function elegirPersona(p){
+  const l=ladoCliente();
+  $('#dni'+(l==='Rec'?'Recibio':'Entrego')).value=fmtDNI(p.dni||'');
+  $('#acl'+(l==='Rec'?'Recibio':'Entrego')).value=p.acl||'';
+  pintarPerChips();
 }
 
 function setClienteActual(nombre){clienteActual=(nombre||'').trim();renderCatMemo();}
@@ -1015,21 +1075,50 @@ function renderCatMemo(){
       ? `<span class="memo-pill">🚚 ${nv} vehículo${nv===1?'':'s'}</span><span class="memo-pill">👤 ${np} persona${np===1?'':'s'}</span><span class="memo-note">guardados de este cliente — aparecen en Equipos/Firmas</span>`
       : '';
   }
-  const box=$('#catChips'); if(!box)return;
-  if(!clienteActual||(!nv&&!np)){box.innerHTML='';box.style.display='none';return;}
-  let h='<div class="chips-label">💾 Guardados de <b>'+esc(clienteActual)+'</b> — tocá para cargar</div><div class="chips-row">';
-  (cli.vehiculos||[]).slice(0,12).forEach((v,i)=>{
-    const lab=[v.vehiculo,v.dominio].filter(Boolean).join(' · ')||'(vehículo)';
-    h+='<button type="button" class="chip chip-veh" data-veh="'+i+'">🚚 '+esc(lab)+'</button>';
+  pintarPerChips(); pintarVehChips();
+}
+
+function pintarPerChips(){
+  const l=ladoCliente(), o=l==='Rec'?'Ent':'Rec';
+  const tc=$('#tag'+l), to=$('#tag'+o);
+  if(tc){tc.textContent=clienteActual?clienteActual.slice(0,28):'cliente';tc.className='side-tag cli';}
+  if(to){to.textContent='Powell';to.className='side-tag';}
+  const bo=$('#perChips'+o); if(bo)bo.innerHTML='';
+  const box=$('#perChips'+l); if(!box)return;
+  if(!clienteActual){box.innerHTML='';return;}
+  const lista=personasCliente().slice(0,10);
+  const dniAct=soloDig($('#dni'+(l==='Rec'?'Recibio':'Entrego')).value);
+  const aclAct=$('#acl'+(l==='Rec'?'Recibio':'Entrego')).value.trim().toLowerCase();
+  let h='';
+  lista.forEach((p,i)=>{
+    const on=(dniAct&&dniAct===soloDig(p.dni))||(!dniAct&&aclAct&&aclAct===String(p.acl||'').toLowerCase());
+    h+='<button type="button" class="chip chip-per'+(on?' on':'')+'" data-per="'+i+'">👤 '+esc(p.acl||fmtDNI(p.dni)||'(persona)')+'</button>';
   });
-  (cli.personas||[]).slice(0,12).forEach((p,i)=>{
-    const lab=[p.acl,p.dni].filter(Boolean).join(' · ')||'(persona)';
-    h+='<button type="button" class="chip chip-per" data-per="'+i+'">👤 '+esc(lab)+'</button>';
+  h+='<button type="button" class="chip chip-nuevo" data-per="nuevo">＋ Otra persona</button>';
+  box.innerHTML=h;
+  box.querySelectorAll('[data-per]').forEach(b=>{b.onclick=()=>{
+    if(b.dataset.per==='nuevo'){
+      const n=l==='Rec'?'Recibio':'Entrego';
+      $('#dni'+n).value='';$('#acl'+n).value='';
+      pintarPerChips();const a=$('#acl'+n);a.focus();a.scrollIntoView({behavior:'smooth',block:'center'});return;
+    }
+    elegirPersona(lista[parseInt(b.dataset.per,10)]||{});
+  };});
+}
+function pintarVehChips(){
+  const box=$('#vehChips'); if(!box)return;
+  if(!clienteActual){box.innerHTML='';return;}
+  const lista=vehiculosCliente().slice(0,10);
+  const dom=soloDig($('#dominio').value)+$('#dominio').value.replace(/[^A-Za-z]/g,'').toUpperCase();
+  let h='';
+  lista.forEach((v,i)=>{
+    const x=vehSinSemi(v.vehiculo);
+    const k=soloDig(v.dominio)+String(v.dominio||'').replace(/[^A-Za-z]/g,'').toUpperCase();
+    const lab=[v.dominio?fmtPatente(v.dominio):'',x.desc].filter(Boolean).join(' · ')+((v.semi||x.semi)?' 🚛':'');
+    h+='<button type="button" class="chip chip-veh'+(k&&k===dom?' on':'')+'" data-veh="'+i+'">🚚 '+esc(lab||'(vehículo)')+'</button>';
   });
-  h+='</div>';
-  box.innerHTML=h;box.style.display='block';
-  box.querySelectorAll('[data-veh]').forEach(b=>{b.onclick=()=>{const v=(cli.vehiculos||[])[parseInt(b.dataset.veh,10)]||{};$('#vehiculo').value=v.vehiculo||'';$('#marca').value=v.marca||'';$('#dominio').value=fmtPatente(v.dominio||'');toast('Vehículo cargado');};});
-  box.querySelectorAll('[data-per]').forEach(b=>{b.onclick=()=>{const p=(cli.personas||[])[parseInt(b.dataset.per,10)]||{};$('#dniRecibio').value=fmtDNI(p.dni||'');$('#aclRecibio').value=p.acl||'';toast('Persona cargada en "Recibió"');};});
+  box.innerHTML=h;
+  box.querySelectorAll('[data-veh]').forEach(b=>{b.onclick=()=>elegirVehiculo(lista[parseInt(b.dataset.veh,10)]||{});});
 }
 
 const acList=$('#acList');
@@ -1062,8 +1151,10 @@ function upsertVehiculo(v){
 function loadPersonas(){try{return JSON.parse(localStorage.getItem(PERS_KEY))||[];}catch(e){return[];}}
 function upsertPersona(p){
   if(!p||!p.dni)return;
+  if(soloDig(p.dni)&&soloDig(p.dni)===soloDig(loadOperador().dni))return;
   let a=loadPersonas();
-  const i=a.findIndex(x=>(x.dni||'')===p.dni);
+  const i=a.findIndex(x=>soloDig(x.dni)===soloDig(p.dni));
+  if(i>=0&&!p.cli&&a[i].cli)p.cli=a[i].cli;
   if(i>=0)a[i]=p;else a.push(p);
   localStorage.setItem(PERS_KEY,JSON.stringify(a));
 }
@@ -1092,7 +1183,20 @@ function bindAc(inputId,listId,loadFn,filterFn,labelFn,pickFn){
 bindAc('vehiculo','acVehiculo',vehiculosScoped,
   (v,q)=>((v.vehiculo||'').toLowerCase().includes(q)||(v.dominio||'').toLowerCase().includes(q)),
   v=>({main:v.vehiculo||'(sin descripción)',sub:[v.marca,v.dominio].filter(Boolean).join(' · ')}),
-  v=>{$('#vehiculo').value=v.vehiculo||'';$('#marca').value=v.marca||'';$('#dominio').value=fmtPatente(v.dominio||'');});
+  elegirVehiculo);
+bindAc('dominio','acDominio',vehiculosScoped,
+  (v,q)=>(v.dominio||'').toLowerCase().replace(/\s/g,'').includes(q.replace(/\s/g,'')),
+  v=>({main:fmtPatente(v.dominio||''),sub:[vehSinSemi(v.vehiculo).desc,v.marca].filter(Boolean).join(' · ')}),
+  elegirVehiculo);
+[['aclRecibio','acAclRec','Recibio','recibio'],['aclEntrego','acAclEnt','Entrego','entrego']].forEach(function(x){
+  bindAc(x[0],x[1],personasScoped,
+    (p,q)=>((p.acl||'').toLowerCase().includes(q)||(p.dni||'').toLowerCase().includes(q)),
+    p=>({main:p.acl||p.dni||'',sub:p.acl?fmtDNI(p.dni||''):''}),
+    p=>{$('#dni'+x[2]).value=fmtDNI(p.dni||'');$('#acl'+x[2]).value=p.acl||'';pintarPerChips();});
+});
+['dominio','dniRecibio','dniEntrego','aclRecibio','aclEntrego'].forEach(function(id){
+  const el=$('#'+id); if(el) el.addEventListener('change',function(){pintarPerChips();pintarVehChips();});
+});
 
 bindAc('dniRecibio','acRecibio',personasScoped,
   (p,q)=>((p.dni||'').toLowerCase().includes(q)||(p.acl||'').toLowerCase().includes(q)),
@@ -1144,8 +1248,10 @@ function sembrarOperadorDesdeSync(quien){
   if(!quien) return;
   var op=loadOperador();
   if(op.nombre && op.quien===quien) return;
+  if(op.origen==='manual' && op.nombre && !op.quien){ op.quien=quien; saveOperador(op); return; }
   saveOperador({nombre:quien, dni:'', origen:'sync', quien:quien});
   aplicarSugerenciaOperador();
+  try{ pintarSoy(); }catch(e){}
 }
 
 function aprenderDniOperador(d){
@@ -1159,6 +1265,7 @@ function aprenderDniOperador(d){
   if(acl.toLowerCase().indexOf(op.nombre.toLowerCase())!==0) return;
   saveOperador({nombre:acl.slice(0,60), dni:dni, origen:op.origen, quien:op.quien||''});
   toast('🪪 Guardé '+acl.slice(0,60)+' · DNI '+dni+' para los próximos remitos',5000);
+  try{ pintarSoy(); }catch(e){}
 }
 
 var _operadorTocado={recibio:false, entrego:false};
@@ -1188,8 +1295,43 @@ function aplicarSugerenciaOperador(){
 ['aclEntrego','dniEntrego'].forEach(function(id){
   var el=$('#'+id); if(el) el.addEventListener('input',function(){ _operadorTocado.entrego=true; });
 });
-$('#mov').addEventListener('change', function(){ aplicarSugerenciaOperador(); });
+$('#mov').addEventListener('change', function(){ aplicarSugerenciaOperador(); pintarPerChips(); });
 aplicarSugerenciaOperador();
+
+function operadorActual(){ var op=loadOperador(); return {nombre:op.nombre||'', dni:op.dni||''}; }
+var _soyEditando=false;
+function pintarSoy(){
+  var box=$('#soyBox'); if(!box) return;
+  var op=loadOperador();
+  if(!_soyEditando && op.nombre){
+    box.className='soy-box';
+    box.innerHTML='🪪 <span>Por Powell firmás vos: <b>'+esc(op.nombre)+'</b>'+(op.dni?' · DNI '+esc(op.dni):' · <i>falta tu DNI</i>')+'</span><button type="button" class="btn" id="soyCambiar">Cambiar</button>';
+    $('#soyCambiar').onclick=function(){ _soyEditando=true; pintarSoy(); };
+    return;
+  }
+  box.className='soy-box'+(op.nombre?'':' vacio');
+  box.innerHTML='<span>🪪 ¿Quién firma por Powell en este '+(window.innerWidth<700?'celu':'dispositivo')+'?</span>'+
+    '<input id="soyNombre" placeholder="Nombre y apellido" autocomplete="off"/>'+
+    '<input id="soyDni" placeholder="DNI" inputmode="numeric" autocomplete="off"/>'+
+    '<button type="button" class="btn primary" id="soyOk">Guardar</button>'+
+    (op.nombre?'<button type="button" class="btn" id="soyNo">Cancelar</button>':'');
+  $('#soyNombre').value=op.nombre||''; $('#soyDni').value=op.dni||'';
+  $('#soyDni').addEventListener('input',function(){ this.value=fmtDNI(this.value); });
+  $('#soyOk').onclick=function(){
+    var n=$('#soyNombre').value.trim().slice(0,60), d=fmtDNI($('#soyDni').value);
+    if(!n){ toast('Poné tu nombre'); $('#soyNombre').focus(); return; }
+    var viejo=loadOperador();
+    saveOperador({nombre:n, dni:d, origen:'manual', quien:viejo.quien||''});
+    var pw=(ladoCliente()==='Rec')?'Entrego':'Recibio';
+    var a=$('#acl'+pw), b=$('#dni'+pw);
+    if(!a.value.trim()||a.value===viejo.nombre) a.value=n;
+    if(!b.value.trim()||b.value===viejo.dni) b.value=d;
+    _soyEditando=false; pintarSoy(); pintarPerChips();
+    toast('🪪 Listo: en este dispositivo firmás vos');
+  };
+  if($('#soyNo')) $('#soyNo').onclick=function(){ _soyEditando=false; pintarSoy(); };
+}
+pintarSoy();
 
 let equipos=[];
 const equiposContainer=$('#equiposContainer');
@@ -1485,7 +1627,8 @@ function buildSummaryTicket(){
     otras:$('#otrasObs').value,
     sigRec:sigRec.data(),dniRec:$('#dniRecibio').value,aclRec:$('#aclRecibio').value,
     sigEnt:sigEnt.data(),dniEnt:$('#dniEntrego').value,aclEnt:$('#aclEntrego').value,
-    vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value
+    vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,
+    semi:$('#conSemi').checked
   };
 
   let html='<div class="summary-ticket">';
@@ -1528,7 +1671,7 @@ function buildSummaryTicket(){
   html+='</div>';
 
   html+='<div class="summary-section">';
-  html+=`<div class="summary-item"><span class="summary-icon ${d.vehiculo?'ok':'warn'}">${d.vehiculo?'✓':'!'}</span><strong>Vehículo:</strong> ${esc(d.vehiculo)||'<em style="color:var(--muted)">No especificado</em>'} ${d.dominio?'('+esc(d.dominio)+')':''}</div>`;
+  html+=`<div class="summary-item"><span class="summary-icon ${d.vehiculo?'ok':'warn'}">${d.vehiculo?'✓':'!'}</span><strong>Vehículo:</strong> ${esc(d.vehiculo)||'<em style="color:var(--muted)">No especificado</em>'} ${d.dominio?'('+esc(d.dominio)+')':''}${d.semi?' · 🚛 con semi':''}</div>`;
   html+='</div>';
 
   if(d.otras){
@@ -1710,11 +1853,9 @@ startAutosave();
 $('#btnNuevoPlantilla').onclick=()=>{
   if(!confirm('¿Empezar un remito nuevo? Se borra lo cargado en este (fotos, checklist y firmas).'))return;
   upsertCliente({nombre:$('#cliNombre').value,email:$('#cliEmail').value,localidad:$('#cliLocalidad').value,cuit:$('#cliCUIT').value,otros:$('#cliOtros').value});
-  try{localStorage.setItem(VEH_KEY,JSON.stringify({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value}));}catch(e){}
+  try{localStorage.setItem(VEH_KEY,JSON.stringify({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,semi:$('#conSemi').checked}));}catch(e){}
   try{localStorage.setItem('powell_conductor',JSON.stringify({dni:$('#dniEntrego').value,acl:$('#aclEntrego').value}));}catch(e){}
-  upsertVehiculo({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value});
-  upsertPersona({dni:$('#dniRecibio').value,acl:$('#aclRecibio').value});
-  upsertPersona({dni:$('#dniEntrego').value,acl:$('#aclEntrego').value});
+  guardarMemoriaRemito();
   $('#mov').value=$('#mov').value==='Salida'?'Entrada':'Salida';
   sigRec.clear();sigEnt.clear();
   $('#dniRecibio').value='';$('#aclRecibio').value='';
@@ -1729,7 +1870,8 @@ $('#btnNuevoPlantilla').onclick=()=>{
   $('#hora').value=`${pad(n.getHours())}:${pad(n.getMinutes())}`;
   gpsAplicar();
   gpsArrancar();
-  try{var v=JSON.parse(localStorage.getItem(VEH_KEY)||'{}');if(v.vehiculo)$('#vehiculo').value=v.vehiculo;if(v.marca)$('#marca').value=v.marca;if(v.dominio)$('#dominio').value=fmtPatente(v.dominio);}catch(e){}
+  try{var v=JSON.parse(localStorage.getItem(VEH_KEY)||'{}');if(v.vehiculo)$('#vehiculo').value=v.vehiculo;if(v.marca)$('#marca').value=v.marca;if(v.dominio)$('#dominio').value=fmtPatente(v.dominio);$('#conSemi').checked=!!v.semi;}catch(e){}
+  pintarPerChips();pintarVehChips();
   const cur=$('#remitoNro').value.trim();
   const sig=proximoNroLocal(cur);
   if(sig>0)$('#remitoNro').value=String(sig).padStart(cur.length||4,'0');
@@ -1743,6 +1885,13 @@ $('#btnDownloadHTML').onclick=()=>{
   const ver=(document.title.match(/v\d+/)||['v0'])[0];
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Remito_Powell_'+ver+'.html';a.click();
 };
+
+function guardarMemoriaRemito(){
+  const cli=$('#cliNombre').value.trim();
+  upsertVehiculo({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,semi:$('#conSemi').checked,cli:cli});
+  const n=ladoCliente()==='Rec'?'Recibio':'Entrego';
+  upsertPersona({dni:$('#dni'+n).value,acl:$('#acl'+n).value,cli:cli});
+}
 
 function collect(){
   equipos=equipos.map((eq,i)=>collectEquipo(i));
@@ -1758,7 +1907,8 @@ function collect(){
     sigRec:sigRec.data(),dniRec:$('#dniRecibio').value,aclRec:$('#aclRecibio').value,
     sigEnt:sigEnt.data(),dniEnt:$('#dniEntrego').value,aclEnt:$('#aclEntrego').value,
     sigRecInk:sigRec.hasInk(),sigEntInk:sigEnt.hasInk(),
-    vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value
+    vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,
+    semi:$('#conSemi').checked
   };
 }
 
@@ -1776,6 +1926,7 @@ function apply(d){
   $('#vehiculo').value=d.vehiculo||'';
   $('#marca').value=d.marca||'';
   $('#dominio').value=fmtPatente(d.dominio||'');
+  $('#conSemi').checked=!!d.semi;
   sigRec.cargar(d.sigRec,d.sigRecInk);
   sigEnt.cargar(d.sigEnt,d.sigEntInk);
   $('#dniRecibio').value=fmtDNI(d.dniRec||'');$('#aclRecibio').value=d.aclRec||'';
@@ -1926,8 +2077,8 @@ function buildPrintable(d){
   <div class="box avoid-break">
     <div style="text-align:center;font-weight:600;margin-bottom:3px;font-size:11px">Vehículo de transporte</div>
     <table style="width:100%;border-collapse:collapse;font-size:10px">
-      <thead><tr><th>Descripción</th><th>Marca</th><th>Dominio</th></tr></thead>
-      <tbody><tr><td>${esc(d.vehiculo)}</td><td>${esc(d.marca)}</td><td>${esc(d.dominio)}</td></tr></tbody>
+      <thead><tr><th>Descripción</th><th>Marca</th><th>Dominio (tractor)</th><th>Con semi</th></tr></thead>
+      <tbody><tr><td>${esc(d.vehiculo)}</td><td>${esc(d.marca)}</td><td>${esc(d.dominio)}</td><td>${d.semi?'Sí':'No'}</td></tr></tbody>
     </table>
   </div>`;
 
@@ -1976,11 +2127,9 @@ var _cachedPdfBlob=null;
 btnPrint.onclick=async()=>{
   if(btnPrint.dataset.busy)return;
   upsertCliente({nombre:$('#cliNombre').value,email:$('#cliEmail').value,localidad:$('#cliLocalidad').value,cuit:$('#cliCUIT').value,otros:$('#cliOtros').value});
-  try{localStorage.setItem(VEH_KEY,JSON.stringify({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value}));}catch(e){}
+  try{localStorage.setItem(VEH_KEY,JSON.stringify({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,semi:$('#conSemi').checked}));}catch(e){}
   try{localStorage.setItem('powell_conductor',JSON.stringify({dni:$('#dniEntrego').value,acl:$('#aclEntrego').value}));}catch(e){}
-  upsertVehiculo({vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value});
-  upsertPersona({dni:$('#dniRecibio').value,acl:$('#aclRecibio').value});
-  upsertPersona({dni:$('#dniEntrego').value,acl:$('#aclEntrego').value});
+  guardarMemoriaRemito();
   const err=validate();
   const errBox=$('#valErrors');
   const errList=$('#valList');
@@ -2044,7 +2193,7 @@ btnPrint.onclick=async()=>{
 
 
 function chkPayload(rows){return (rows||[]).map(function(r,ix){return{i:ITEMS[ix]||'',e:r.estado||'-',c:r.cant||'',n:r.na?1:0,o:r.obs||''};});}
-function buildPayload(d){return{action:'addRemito',remitoNro:d.remitoNro,fecha:d.fecha,hora:d.hora||'',tipo:d.mov||'Salida',cliente:d.cliente?d.cliente.nombre:'',clienteCUIT:d.cliente?d.cliente.cuit:'',clienteEmail:d.cliente?d.cliente.email:'',clienteLocalidad:d.cliente?d.cliente.localidad:'',equipos:d.equipos.map(function(eq){return{tipo:eq.tipo,id:eq.ident,coords:eq.coords||'',fotos:(eq.fotos||[]).length,checklist:chkPayload(eq.rows)}}),vehiculo:d.vehiculo||'',dominio:d.dominio||'',marca:d.marca||'',dniRecibio:d.dniRec||'',aclRecibio:d.aclRec||'',dniEntrego:d.dniEnt||'',aclEntrego:d.aclEnt||'',observaciones:d.otras||'',timestamp:new Date().toISOString()};}
+function buildPayload(d){return{action:'addRemito',remitoNro:d.remitoNro,fecha:d.fecha,hora:d.hora||'',tipo:d.mov||'Salida',cliente:d.cliente?d.cliente.nombre:'',clienteCUIT:d.cliente?d.cliente.cuit:'',clienteEmail:d.cliente?d.cliente.email:'',clienteLocalidad:d.cliente?d.cliente.localidad:'',equipos:d.equipos.map(function(eq){return{tipo:eq.tipo,id:eq.ident,coords:eq.coords||'',fotos:(eq.fotos||[]).length,checklist:chkPayload(eq.rows)}}),vehiculo:vehConSemi(d.vehiculo,d.semi),dominio:d.dominio||'',marca:d.marca||'',dniRecibio:d.dniRec||'',aclRecibio:d.aclRec||'',dniEntrego:d.dniEnt||'',aclEntrego:d.aclEnt||'',observaciones:d.otras||'',timestamp:new Date().toISOString()};}
 
 const ERP_SYNC_URL='https://script.google.com/macros/s/AKfycbxAiQKCrtN7ikC7so1QwYLifEC8c954J5vKRsppj8QOoZQC0gE_dDQtq43eWw4HwBdbEA/exec';
 const SYNC_TKEY='powell_sync_token';
