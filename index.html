@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Remito Powell v39 · copia publicada sin comentarios -->
+<!-- Remito Powell v40 · copia publicada sin comentarios -->
+
 <html lang="es">
 <head>
   <meta charset="utf-8"/>
@@ -305,6 +306,11 @@
     .falta-box h3{font-size:1rem;margin:0 0 8px;color:var(--err)}
     .falta-box ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
     .falta-box li button{width:100%;text-align:left;justify-content:flex-start;min-height:44px;font-size:.92rem;border-color:var(--err)}
+    .mov-aviso{border:2px solid var(--warn);border-radius:12px;padding:12px;margin-bottom:14px}
+    .mov-aviso h3{font-size:1rem;margin:0 0 6px;color:var(--warn)}
+    .mov-aviso ul{margin:0 0 8px 18px;padding:0}
+    .mov-aviso .row{display:flex;gap:8px;flex-wrap:wrap}
+    .mov-aviso .row .btn{flex:1;min-height:44px}
     .ok-box{border:2px solid var(--ok);border-radius:12px;padding:12px;margin-bottom:14px;color:var(--ok);font-weight:600}
     .cist-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
     .cist-chip{width:auto;min-width:64px;min-height:44px;padding:8px 14px;border-radius:999px;font-weight:700;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
@@ -471,6 +477,7 @@
           <option>Salida</option>
           <option>Entrada</option>
         </select>
+        <div id="movAviso"></div>
 
         <div class="grid">
           <div class="col-12 row" style="justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px">
@@ -649,7 +656,7 @@ function updateWizard(){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 
-function pintarMov(){const v=$('#mov').value;$$('.mov-btn').forEach(b=>b.classList.toggle('on',b.dataset.mov===v));}
+function pintarMov(){const v=$('#mov').value;$$('.mov-btn').forEach(b=>b.classList.toggle('on',b.dataset.mov===v));pintarAvisoMov();}
 $$('.mov-btn').forEach(b=>b.onclick=()=>{
   const sel=$('#mov');
   if(sel.value===b.dataset.mov)return;
@@ -971,7 +978,7 @@ async function fetchCatalogo(){
     const j=await resp.json();
     if(j&&j.ok){
       sembrarOperadorDesdeSync(j.quien);
-      CAT={clientes:j.clientes||[],catalogo:j.catalogo||{}};
+      CAT={clientes:j.clientes||[],catalogo:j.catalogo||{},flota:j.flota||[]};
       try{localStorage.setItem(CATALOGO_KEY,JSON.stringify(CAT));}catch(e){}
       const px=parseInt(j.proximoNro,10);
       if(!isNaN(px)&&px>0){
@@ -1064,7 +1071,7 @@ function elegirPersona(p){
   pintarPerChips();
 }
 
-function setClienteActual(nombre){clienteActual=(nombre||'').trim();renderCatMemo();}
+function setClienteActual(nombre){clienteActual=(nombre||'').trim();renderCatMemo();pintarAvisoMov();}
 
 function renderCatMemo(){
   const cli=(CAT.catalogo||{})[clienteActual]||{vehiculos:[],personas:[]};
@@ -1822,6 +1829,7 @@ function renderCistChips(){
     if(libre>=0)elegirIdent(libre,t);
     else{addEquipo();elegirIdent(equipos.length-1,t);}
   });
+  pintarAvisoMov();
 }
 function elegirIdent(idx,t){
   equipos=equipos.map((eq,i)=>collectEquipo(i));
@@ -1978,18 +1986,70 @@ function pideObs(k,estado,cant){
   const esp=CANT_ESP[k];
   return esp!==undefined&&estado==='Bueno'&&cant!==''&&cant!=null&&parseInt(cant,10)!==esp;
 }
+function normCli(x){return String(x||'').trim().toLowerCase();}
+function avisosMov(){
+  const flota=(CAT&&CAT.flota)||[];
+  if(!flota.length)return [];
+  const mov=$('#mov').value||'Salida';
+  const cli=($('#cliNombre')&&$('#cliNombre').value||'').trim();
+  const idx={};flota.forEach(c=>{idx[String(c.id||'').toUpperCase()]=c;});
+  const av=[];
+  equipos.map(e=>e.ident).filter(Boolean).forEach(id=>{
+    const c=idx[String(id).toUpperCase()];if(!c)return;
+    const est=String(c.estado||'');
+    const alq=/alquil/i.test(est);
+    const sinPunto=x=>String(x||'').replace(/\.+$/,'');
+    const donde=sinPunto(c.cliente)||'un cliente';
+    if(mov==='Salida'&&alq)
+      av.push(id+' figura alquilada a '+donde+'. Si la están trayendo, es ENTRADA.');
+    else if(mov==='Salida'&&est&&!/disponible/i.test(est))
+      av.push(id+' figura "'+est+'" en el ERP. Si sale igual, avisá para pasarla a Disponible.');
+    else if(mov==='Entrada'&&!alq)
+      av.push(id+' figura en base'+(est?' ('+est+')':'')+', no en un cliente. Si la están llevando, es SALIDA.');
+    else if(mov==='Entrada'&&alq&&cli&&c.cliente&&normCli(c.cliente)!==normCli(cli))
+      av.push(id+' figura en '+c.cliente+', no en '+sinPunto(cli)+'. Revisá el cliente o la cisterna.');
+  });
+  return av;
+}
+var movAck='';
+function firmaMov(){return [$('#mov').value,($('#cliNombre')&&$('#cliNombre').value||'').trim(),equipos.map(e=>e.ident).join(',')].join('|');}
+function movConfirmado(){return !avisosMov().length||movAck===firmaMov();}
+function htmlAvisoMov(av,conBotones){
+  const mov=$('#mov').value||'Salida', otro=mov==='Salida'?'Entrada':'Salida';
+  let h='<div class="mov-aviso"><h3>⚠️ ¿Seguro que es '+esc(mov)+'?</h3><ul>'+av.map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>';
+  if(conBotones)h+='<div class="row"><button type="button" class="btn" data-movok="1">Sí, es '+esc(mov)+'</button><button type="button" class="btn" data-movcambia="1">Cambiar a '+esc(otro)+'</button></div>';
+  return h+'</div>';
+}
+function cablearAvisoMov(box){
+  const ok=box.querySelector('[data-movok]'), ca=box.querySelector('[data-movcambia]');
+  if(ok)ok.onclick=()=>{movAck=firmaMov();pintarFaltantes();};
+  if(ca)ca.onclick=()=>{
+    const sel=$('#mov');sel.value=sel.value==='Salida'?'Entrada':'Salida';
+    sel.dispatchEvent(new Event('change'));pintarMov();
+    toast('Movimiento cambiado a '+sel.value+'. Revisá quién firma de cada lado.',5000);
+    if(currentStep===4){buildSummaryTicket();pintarFaltantes();}
+  };
+}
+function pintarAvisoMov(){
+  const box=$('#movAviso');if(!box)return;
+  const av=avisosMov();
+  box.innerHTML=av.length?htmlAvisoMov(av,false):'';
+}
 function pintarFaltantes(){
   const box=$('#faltaBox');if(!box)return;
   const f=faltantes();
-  btnPrint.disabled=f.length>0;
-  if(!f.length){box.innerHTML='<div class="ok-box">✓ Está todo. Podés generar el PDF.</div>';return;}
-  box.innerHTML='<div class="falta-box"><h3>Antes del PDF falta:</h3><ul>'+f.map((x,k)=>'<li><button type="button" class="btn" data-fk="'+k+'">'+esc(x.t)+' →</button></li>').join('')+'</ul></div>';
+  const av=avisosMov(), conf=movConfirmado();
+  const avHtml=(av.length&&!conf)?htmlAvisoMov(av,true):'';
+  btnPrint.disabled=f.length>0||!conf;
+  if(!f.length){box.innerHTML=avHtml||'<div class="ok-box">✓ Está todo. Podés generar el PDF.</div>';cablearAvisoMov(box);return;}
+  box.innerHTML=avHtml+'<div class="falta-box"><h3>Antes del PDF falta:</h3><ul>'+f.map((x,k)=>'<li><button type="button" class="btn" data-fk="'+k+'">'+esc(x.t)+' →</button></li>').join('')+'</ul></div>';
   box.querySelectorAll('[data-fk]').forEach(b=>b.onclick=()=>{
     const x=f[+b.dataset.fk];currentStep=x.p;updateWizard();
     setTimeout(()=>{const el=document.getElementById(x.el);if(el){el.scrollIntoView({behavior:'smooth',block:'center'});if(el.focus&&/INPUT|SELECT/.test(el.tagName))el.focus();}},350);
   });
+  cablearAvisoMov(box);
 }
-function validate(){return faltantes().map(x=>x.t);}
+function validate(){const v=faltantes().map(x=>x.t);if(!movConfirmado())v.push('Confirmar el movimiento ('+$('#mov').value+') en el aviso amarillo');return v;}
 
 function fmtDNI(v){if(!v)return'';const d=String(v).replace(/[^0-9]/g,'');if(!d)return'';try{return new Intl.NumberFormat('es-AR').format(Number(d));}catch(e){return d;}}
 

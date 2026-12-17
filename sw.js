@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'remito-v39';
+const CACHE_VERSION = 'remito-v40';
 const PRECACHE = ['./', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
