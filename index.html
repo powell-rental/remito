@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Remito Powell v41 · copia publicada sin comentarios -->
+<!-- Remito Powell v42 · copia publicada sin comentarios -->
 <html lang="es">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Remito Powell v41</title>
+  <title>Remito Powell v42</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"/>
   <link rel="manifest" href="manifest.webmanifest"/>
   <link rel="apple-touch-icon" href="icon-192.png"/>
@@ -614,7 +614,7 @@
     </form>
   </div>
 
-  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v41 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
+  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v42 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
 </div>
 
 <div id="printable"></div>
@@ -1009,7 +1009,7 @@ async function fetchCatalogo(){
     const j=await resp.json();
     if(j&&j.ok){
       sembrarOperadorDesdeSync(j.quien);
-      CAT={clientes:j.clientes||[],catalogo:j.catalogo||{},flota:j.flota||[]};
+      CAT={clientes:j.clientes||[],catalogo:j.catalogo||{},flota:j.flota||[],ts:Date.now()};
       try{localStorage.setItem(CATALOGO_KEY,JSON.stringify(CAT));}catch(e){}
       const px=parseInt(j.proximoNro,10);
       if(!isNaN(px)&&px>0){
@@ -1965,6 +1965,10 @@ function camQrVer(ids,esFoto){
     return;
   }
   const id=known[0];
+  if(!$('#camOv').classList.contains('on')){
+    if(!equipos.some((e,i)=>i!==cam.idx&&e.ident===id)){eq.qrOtro=id;guardarBorrador();toast('⚠️ En la última foto se ve el QR de '+id+', no el de '+(eq.ident||'la elegida')+'. Revisalo.',6000);}
+    return;
+  }
   if(cam.qrIgn===id||b.classList.contains('mal'))return;
   if(!esFoto&&cam.qrUlt!==id){cam.qrUlt=id;return;}
   cam.qrUlt='';
@@ -2010,7 +2014,10 @@ function scanTick(){
     if(seg>12)$('#scanMsg').textContent='¿No lo lee? Acercate a 30–50 cm, que no haya reflejo, o tocá Cancelar y elegila a mano.';
     const ids=await qrLeer($('#scanV'),(++scan.n)%3===0,900);
     if(!scan.stream)return;
-    const id=ids.find(cisternaConocida);
+    const nueva=ids.find(x=>cisternaConocida(x)&&!equipos.some(e=>e.ident===x&&e.qr===x));
+    const yaLeida=!nueva&&ids.find(cisternaConocida);
+    if(yaLeida){$('#scanMsg').textContent='✓ '+yaLeida+' ya está en este remito. Apuntá al QR de la otra cisterna (o tocá Cancelar).';scanTick();return;}
+    const id=nueva;
     if(id){if(navigator.vibrate)try{navigator.vibrate(60);}catch(e){}scanCerrar();aplicarEscaneo(id);return;}
     if(ids.length)$('#scanMsg').textContent='Leí '+ids[0]+', pero no está en la flota. Probá con otra etiqueta o elegila a mano.';
     scanTick();
@@ -2057,7 +2064,7 @@ function aplicarEscaneo(id){
     qrNota('📷 <b>'+esc(id)+'</b> leída por QR. No tengo datos del ERP (sin catálogo): elegí Salida o Entrada y el cliente a mano.');
     return;
   }
-  const est=String(c.estado||''), alq=/alquil/i.test(est);
+  const est=String(c.estado||''), alq=/alquil/i.test(est)||!!String(c.cliente||'').trim();
   const movERP=alq?'Entrada':'Salida';
   const partes=[];
   if(!movManual||$('#mov').value===movERP){setMov(movERP);partes.push('puse <b>'+movERP+'</b>');}
@@ -2071,9 +2078,12 @@ function aplicarEscaneo(id){
   }else if(!alq&&!cliManual&&cliTxt){
     llenarCliente({nombre:''});partes.push('saqué el cliente del remito anterior: elegí abajo a cuál va');
   }else if(!alq&&!cliTxt)partes.push('falta elegir abajo a qué cliente va');
-  const donde=alq?('alquilada'+(c.cliente?' a <b>'+esc(String(c.cliente).replace(/\.+$/,''))+'</b>':' (sin cliente cargado)'))
+  const cliB=c.cliente?'<b>'+esc(String(c.cliente).replace(/\.+$/,''))+'</b>':'';
+  const donde=alq?(/alquil/i.test(est)?'alquilada'+(cliB?' a '+cliB:' (sin cliente cargado)'):'"'+esc(est)+'" y todavía en '+cliB)
     :(est&&!/disponible/i.test(est)?'"'+esc(est)+'" (no Disponible)':'en base');
-  qrNota('📷 <b>'+esc(id)+'</b> leída por QR. En el ERP figura '+donde+': '+partes.join(', ')+'. Si no es así, cambialo a mano.');
+  const hs=CAT.ts?Math.floor((Date.now()-CAT.ts)/3600000):-1;
+  const edad=hs<0?'':hs>=12?' (datos del ERP de hace '+(hs>=48?Math.floor(hs/24)+' días':hs+' h')+': pueden estar atrasados)':'';
+  qrNota('📷 <b>'+esc(id)+'</b> leída por QR. En el ERP figura '+donde+edad+': '+partes.join(', ')+'. Si no es así, cambialo a mano.');
   renderAllEquipos();guardarBorrador();
   if(!alq&&!$('#cliNombre').value.trim())setTimeout(()=>$('#cliNombre').focus(),300);
 }
@@ -2156,7 +2166,8 @@ function collect(){
     sigEnt:sigEnt.data(),dniEnt:$('#dniEntrego').value,aclEnt:$('#aclEntrego').value,
     sigRecInk:sigRec.hasInk(),sigEntInk:sigEnt.hasInk(),
     vehiculo:$('#vehiculo').value,marca:$('#marca').value,dominio:$('#dominio').value,
-    semi:$('#conSemi').checked
+    semi:$('#conSemi').checked,
+    movManual:movManual,cliManual:cliManual
   };
 }
 
@@ -2165,6 +2176,7 @@ function apply(d){
   $('#fecha').value=d.fecha||'';
   $('#hora').value=d.hora||'';
   $('#mov').value=d.mov||'Salida';
+  movManual=!!d.movManual;cliManual=!!d.cliManual;
   $('#cliNombre').value=d.cliente?.nombre||'';
   $('#cliEmail').value=d.cliente?.email||'';
   $('#cliLocalidad').value=d.cliente?.localidad||'';
@@ -2238,11 +2250,11 @@ function avisosMov(){
   equipos.map(e=>e.ident).filter(Boolean).forEach(id=>{
     const c=idx[String(id).toUpperCase()];if(!c)return;
     const est=String(c.estado||'');
-    const alq=/alquil/i.test(est);
+    const alq=/alquil/i.test(est)||!!String(c.cliente||'').trim();
     const sinPunto=x=>String(x||'').replace(/\.+$/,'');
     const donde=sinPunto(c.cliente)||'un cliente';
     if(mov==='Salida'&&alq)
-      av.push(id+' figura alquilada a '+donde+'. Si la están trayendo, es ENTRADA.');
+      av.push(id+' figura '+(/alquil/i.test(est)?'alquilada a ':'"'+est+'" y todavía en ')+donde+'. Si la están trayendo, es ENTRADA.');
     else if(mov==='Salida'&&est&&!/disponible/i.test(est))
       av.push(id+' figura "'+est+'" en el ERP. Si sale igual, avisá para pasarla a Disponible.');
     else if(mov==='Entrada'&&!alq)
