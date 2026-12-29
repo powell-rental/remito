@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Remito Powell v43 · copia publicada sin comentarios -->
+<!-- Remito Powell v44 · copia publicada sin comentarios -->
 <html lang="es">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Remito Powell v43</title>
+  <title>Remito Powell v44</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"/>
   <link rel="manifest" href="manifest.webmanifest"/>
   <link rel="apple-touch-icon" href="icon-192.png"/>
@@ -619,7 +619,7 @@
     </form>
   </div>
 
-  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v43 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
+  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v44 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
 </div>
 
 <div id="printable"></div>
@@ -1761,6 +1761,7 @@ function idb(){
   return _idb;
 }
 function idbPut(k,v){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);}));}
+function idbDel(k){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=()=>rej(t.error);}));}
 function idbGet(k){return idb().then(db=>new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));}
 let _borradorQuieto=false;
 function guardarBorrador(d){
@@ -1787,8 +1788,8 @@ function huellaRemito(d){
   let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;
   return t.length+'-'+h;
 }
-function marcarEnviado(nro,huella){
-  try{localStorage.setItem(ENV_KEY,JSON.stringify({nro:nro||'',huella:huella||''}));}catch(e){console.warn('enviado:',e);}
+function marcarEnviado(nro,huella,cuando){
+  try{localStorage.setItem(ENV_KEY,JSON.stringify({nro:nro||'',huella:huella||'',cuando:cuando||''}));}catch(e){console.warn('enviado:',e);}
   avisoBorrador('✅ El remito <b>'+esc(nro||'')+'</b> ya está generado. Para cargar otro, empezá limpio.');
 }
 function avisoBorrador(html){
@@ -2564,8 +2565,14 @@ btnPrint.onclick=async()=>{
       try{ const jsPdfObj=await worker.get('pdf'); pdfB64=jsPdfObj.output('datauristring'); }catch(ePdf){ pdfB64=''; }
       await worker.save();
       toast('✅ PDF descargado');
-      const enCola=encolarSync(d,pdfB64);
-      marcarEnviado(d.remitoNro,enCola?huella:'');
+      const env=leerEnviado(), cuando=d.fecha+' '+d.hora;
+      if(env&&env.huella&&env.huella===huella&&env.cuando===cuando){
+        toast('✅ PDF descargado. Este remito ya estaba cargado, no se manda de nuevo.',5000);
+        trySyncQueue();
+      }else{
+        const enCola=await encolarSync(d,pdfB64);
+        marcarEnviado(d.remitoNro,enCola?huella:'',cuando);
+      }
       aprenderDniOperador(d);
     }
   } catch(e){
@@ -2599,6 +2606,7 @@ function pedirToken(){
     if(t) localStorage.setItem(SYNC_TKEY,t); else localStorage.removeItem(SYNC_TKEY);
     toast(t?'🔑 Token guardado en este dispositivo':'🔑 Token borrado de este dispositivo');
   }catch(e){toast('⚠ No se pudo guardar el token');return false;}
+  _syncDesde=0;_syncUltErr='';espejarCola();
   syncBadgeUpd();
   if(syncToken()){probarConexion();trySyncQueue();fetchCatalogo();}
   return true;
@@ -2628,7 +2636,7 @@ async function probarConexion(){
   if(n>0)trySyncQueue();
 }
 const SYNC_QKEY='powell_sync_queue';
-const SYNC_PDF_MAX=2500000;
+const SYNC_PDF_MAX=4000000;
 
 function syncQueue(){try{return JSON.parse(localStorage.getItem(SYNC_QKEY))||[];}catch(e){return[];}}
 function syncSave(q){try{localStorage.setItem(SYNC_QKEY,JSON.stringify(q));}catch(e){console.warn('sync queue save:',e);}}
@@ -2661,53 +2669,116 @@ function marcarNroUsado(nro){
   const prev=parseInt(localStorage.getItem('powell_ultimo_nro_usado'),10)||0;
   if(n>prev){try{localStorage.setItem('powell_ultimo_nro_usado',String(n));}catch(e){}}
 }
-function encolarSync(d,pdfB64){
+async function encolarSync(d,pdfB64){
   marcarNroUsado(d&&d.remitoNro);
   if(!ERP_SYNC_URL)return false;
   const p=buildPayload(d);
   p.syncId=Date.now()+'-'+Math.random().toString(36).slice(2,10);
   p.pdfBase64=(pdfB64&&pdfB64.length<=SYNC_PDF_MAX)?pdfB64:'';
   if(pdfB64&&!p.pdfBase64)console.warn('sync: PDF omitido por tamaño ('+pdfB64.length+' chars)');
+  if(p.pdfBase64){
+    try{await idbPut('pdf_'+p.syncId,p.pdfBase64);p.pdfBase64='';p.pdfIDB=true;}
+    catch(e){console.warn('pdf en idb:',e);}
+  }
   const q=syncQueue();q.push(p);
   try{syncSave(q);}catch(e){}
-  const ok=!!p.pdfBase64&&syncQueue().some(x=>x.syncId===p.syncId);
+  const ok=(!!p.pdfBase64||!!p.pdfIDB)&&syncQueue().some(x=>x.syncId===p.syncId);
   syncBadgeUpd();
+  await espejarCola();pedirSubidaFondo();
   trySyncQueue();
   return ok;
 }
-let _syncing=false;
+const SYNC_ESPERA_MS=150000;
+const SYNC_CADA_MS=60000, SYNC_TOPE_MS=900000;
+let _syncing=false, _syncFallas=0, _syncDesde=0, _syncUltErr='';
+function espejarCola(){
+  const items=syncQueue(), tk=syncToken();
+  return (items.length&&tk?idbPut('cola_sync',{url:ERP_SYNC_URL,token:tk,items:items}):idbDel('cola_sync'))
+    .catch(e=>console.warn('espejo cola:',e));
+}
+function pedirSubidaFondo(){
+  if(!syncQueue().length||!syncToken()||!navigator.locks||!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+  navigator.serviceWorker.ready.then(r=>r.sync&&r.sync.register('remitos')).catch(e=>console.warn('subida de fondo:',e));
+}
+function sacarDeCola(id){
+  syncSave(syncQueue().filter(x=>x.syncId!==id));
+  idbDel('pdf_'+id).catch(()=>{});
+}
+function avisarSubido(res){
+  if(res.proximoNro)localStorage.setItem('powell_erp_next_remito',String(res.proximoNro));
+  if(res.nroPapel)toast('⚠️ Este remito quedó como '+res.remitoNro+' en el ERP, pero el papel firmado dice '+res.nroPapel+'. Avisale a Erick.',9000);
+  else toast('☁️ Remito '+(res.remitoNro||'')+' sincronizado al ERP'+(res.dup?' (ya estaba)':''));
+}
+async function cobrarHechos(){
+  let h=null;try{h=await idbGet('sync_hechos');}catch(e){}
+  const ids=Object.keys(h||{});if(!ids.length)return;
+  ids.forEach(id=>{const estaba=syncQueue().some(x=>x.syncId===id);sacarDeCola(id);if(estaba)avisarSubido(h[id]);});
+  await espejarCola();
+  await idbDel('sync_hechos').catch(()=>{});
+}
+function programarReintento(tipo){
+  if(tipo==='lento')_syncFallas++;
+  const ms=tipo==='red'?SYNC_CADA_MS-5000:tipo==='lento'?Math.min(SYNC_CADA_MS*Math.pow(2,_syncFallas-1),SYNC_TOPE_MS):SYNC_TOPE_MS;
+  _syncDesde=tipo==='token'?Infinity:Date.now()+ms;
+}
+async function mandarCola(){
+  await cobrarHechos();
+  while(true){
+    const item=syncQueue()[0], tk=syncToken();
+    if(!item||!tk)break;
+    let res, llego=false;
+    const corte=new AbortController(), t=setTimeout(()=>corte.abort(),SYNC_ESPERA_MS);
+    try{
+      const envio=JSON.parse(JSON.stringify(item)); envio.token=tk;
+      if(envio.pdfIDB)envio.pdfBase64=(await idbGet('pdf_'+item.syncId))||'';
+      delete envio.pdfIDB;
+      const resp=await fetch(ERP_SYNC_URL,{method:'POST',redirect:'follow',body:JSON.stringify(envio),signal:corte.signal});
+      llego=true;
+      res=await resp.json();
+    }catch(eNet){
+      console.warn('sync red:',eNet);
+      programarReintento(llego||corte.signal.aborted?'lento':'red');
+      break;
+    }finally{clearTimeout(t);}
+    if(res&&res.ok){
+      _syncFallas=0;_syncDesde=0;_syncUltErr='';
+      sacarDeCola(item.syncId);
+      await espejarCola();
+      avisarSubido(res);
+    }else{
+      const err=(res&&res.error)||'error desconocido';
+      console.warn('sync rechazado:',err);
+      if(err!==_syncUltErr)toast('⚠ Sync rechazado: '+err);
+      _syncUltErr=err;
+      programarReintento(err==='No autorizado'?'token':'rechazo');
+      break;
+    }
+  }
+}
 async function trySyncQueue(){
-  if(_syncing||!ERP_SYNC_URL||!navigator.onLine)return;
-  const q=syncQueue();if(!q.length){syncBadgeUpd();return;}
-  const tk=syncToken();
-  if(!tk){syncBadgeUpd();return;}
+  if(_syncing||!ERP_SYNC_URL)return;
+  if(!syncQueue().length){syncBadgeUpd();return;}
   _syncing=true;
   try{
-    while(true){
-      const cur=syncQueue();if(!cur.length)break;
-      const item=cur[0];
-      let res;
-      try{
-        const envio=JSON.parse(JSON.stringify(item)); envio.token=tk;
-        const resp=await fetch(ERP_SYNC_URL,{method:'POST',redirect:'follow',body:JSON.stringify(envio)});
-        res=await resp.json();
-      }catch(eNet){console.warn('sync red:',eNet);break;}
-      if(res&&res.ok){
-        cur.shift();syncSave(cur);
-        if(res.proximoNro)localStorage.setItem('powell_erp_next_remito',String(res.proximoNro));
-        if(res.nroPapel)toast('⚠️ Este remito quedó como '+res.remitoNro+' en el ERP, pero el papel firmado dice '+res.nroPapel+'. Avisale a Erick.',9000);
-        else toast('☁️ Remito '+(res.remitoNro||'')+' sincronizado al ERP'+(res.dup?' (ya estaba)':''));
-      }else{
-        console.warn('sync rechazado:',res&&res.error);
-        toast('⚠ Sync rechazado: '+((res&&res.error)||'error desconocido'));
-        break;
-      }
-    }
-  }finally{_syncing=false;syncBadgeUpd();}
+    const f=async()=>{if(navigator.onLine)await mandarCola();else await cobrarHechos();};
+    if(navigator.locks)await navigator.locks.request('powell-sync',{ifAvailable:true},l=>l?f():null);
+    else await f();
+  }catch(e){console.warn('sync:',e);}
+  finally{_syncing=false;syncBadgeUpd();}
 }
-window.addEventListener('online',function(){toast('Conexión detectada');trySyncQueue();fetchCatalogo();});
+function reintentarSolo(){
+  if(document.hidden||!syncQueue().length||Date.now()<_syncDesde)return;
+  trySyncQueue();
+}
+setInterval(reintentarSolo,SYNC_CADA_MS);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)pedirSubidaFondo();
+  else reintentarSolo();
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(e.data==='remitos-subidos')trySyncQueue();});
+window.addEventListener('online',function(){toast('Conexión detectada');if(_syncDesde!==Infinity)trySyncQueue();fetchCatalogo();});
 syncBadgeUpd();
-trySyncQueue();
+espejarCola().then(()=>{pedirSubidaFondo();trySyncQueue();});
 renderCatMemo();
 fetchCatalogo();
 gpsArrancar();
