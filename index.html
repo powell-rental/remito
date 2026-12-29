@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Remito Powell v42 · copia publicada sin comentarios -->
+<!-- Remito Powell v43 · copia publicada sin comentarios -->
 <html lang="es">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>Remito Powell v42</title>
+  <title>Remito Powell v43</title>
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"/>
   <link rel="manifest" href="manifest.webmanifest"/>
   <link rel="apple-touch-icon" href="icon-192.png"/>
@@ -452,6 +452,11 @@
 </div>
 
 <div class="wrap">
+  <div id="avisoBorrador" hidden style="margin-bottom:12px;padding:12px 14px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-size:.95rem">
+    <div id="avisoBorradorT" style="margin-bottom:8px"></div>
+    <button type="button" class="btn" id="btnBorradorLimpio">🧹 Empezar limpio</button>
+    <button type="button" class="btn" id="btnBorradorSeguir">Seguir con este</button>
+  </div>
   <div class="card" style="margin-bottom:16px">
     <div class="topbar">
       <img id="logoLive" class="topbar-logo" alt="Powell"/>
@@ -614,7 +619,7 @@
     </form>
   </div>
 
-  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v42 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
+  <div style="opacity:.55;font-size:.8rem;margin:12px 4px;text-align:center">💡 Remito v43 — QR de cisterna · fotos guiadas · firmas precargadas · memoria por cliente (ERP) · sync · PDF local · GPS automático · autocompletado</div>
 </div>
 
 <div id="printable"></div>
@@ -1004,6 +1009,7 @@ let clienteActual='';
 async function fetchCatalogo(){
   if(typeof ERP_SYNC_URL==='undefined'||!ERP_SYNC_URL||!navigator.onLine)return;
   if(typeof syncToken!=='function'||!syncToken())return;
+  await borradorListo;
   try{
     const resp=await fetch(ERP_SYNC_URL,{method:'POST',redirect:'follow',body:JSON.stringify({action:'catalogo',token:syncToken()})});
     const j=await resp.json();
@@ -1572,7 +1578,7 @@ function renderFotosEq(block,idx){
     const img=document.createElement('img');img.src=foto.src;
     img.onclick=()=>openPhotoModal(foto.src,foto.label);
     const del=document.createElement('div');del.className='foto-del';del.textContent='✕';
-    del.onclick=e=>{e.stopPropagation();equipos[idx].fotos.splice(fi,1);renderFotosEq(block,idx);};
+    del.onclick=e=>{e.stopPropagation();equipos[idx].fotos.splice(fi,1);renderFotosEq(block,idx);guardarBorrador();};
     const labelInput=document.createElement('input');
     labelInput.type='text';
     labelInput.className='foto-label-input';
@@ -1756,24 +1762,90 @@ function idb(){
 }
 function idbPut(k,v){return idb().then(db=>new Promise((res,rej)=>{const t=db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);}));}
 function idbGet(k){return idb().then(db=>new Promise((res,rej)=>{const q=db.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);}));}
+let _borradorQuieto=false;
 function guardarBorrador(d){
+  if(_borradorQuieto)return;
   try{
     d=d||collect();
     const fotos=d.equipos.map(e=>e.fotos||[]);
-    const liv=Object.assign({},d,{fotosEnIDB:true,equipos:d.equipos.map(e=>Object.assign({},e,{fotos:[]}))});
+    const liv=Object.assign({},d,{v43:1,fotosEnIDB:true,equipos:d.equipos.map(e=>Object.assign({},e,{fotos:[]}))});
     localStorage.setItem(KEY,JSON.stringify(liv));
     idbPut('borrador_fotos',fotos).catch(()=>{
       try{localStorage.setItem(KEY,JSON.stringify(d));}catch(e){toast('⚠️ No entran más fotos en el borrador');}
     });
   }catch(e){console.warn('borrador:',e);}
 }
-function cargarFotosBorrador(){
-  idbGet('borrador_fotos').then(fs=>{
-    if(!Array.isArray(fs))return;
-    fs.forEach((f,i)=>{if(equipos[i]&&Array.isArray(f))equipos[i].fotos=f;});
-    equipos.forEach((eq,i)=>{const b=document.getElementById('eqBlock_'+i);if(b)renderFotosEq(b,i);});
-  }).catch(e=>console.warn('fotos borrador:',e));
+
+const ENV_KEY='powell_remito_enviado';
+const ENV_REPOSO_MS=30*60*1000;
+function leerEnviado(){try{return JSON.parse(localStorage.getItem(ENV_KEY))||null;}catch(e){return null;}}
+function huellaRemito(d){
+  const t=JSON.stringify([d.mov,d.cliente,d.otras,d.vehiculo,d.marca,d.dominio,!!d.semi,
+    d.sigRec,d.dniRec,d.aclRec,d.sigEnt,d.dniEnt,d.aclEnt,
+    (d.equipos||[]).map(e=>[e.tipo,e.cap,e.ident,e.rows,e.fotoSkip||{},
+      (e.fotos||[]).map(f=>[f.slot===undefined?-1:f.slot,f.label||'',f.src.length,f.src.slice(-80)])])]);
+  let h=5381;for(let i=0;i<t.length;i++)h=((h*33)^t.charCodeAt(i))>>>0;
+  return t.length+'-'+h;
 }
+function marcarEnviado(nro,huella){
+  try{localStorage.setItem(ENV_KEY,JSON.stringify({nro:nro||'',huella:huella||''}));}catch(e){console.warn('enviado:',e);}
+  avisoBorrador('✅ El remito <b>'+esc(nro||'')+'</b> ya está generado. Para cargar otro, empezá limpio.');
+}
+function avisoBorrador(html){
+  const c=$('#avisoBorrador');if(!c)return;
+  c.hidden=!html;if(html)$('#avisoBorradorT').innerHTML=html;
+}
+function borrarBorrador(){
+  try{localStorage.removeItem(KEY);localStorage.removeItem(ENV_KEY);}catch(e){}
+  return idbPut('borrador_fotos',[]).catch(e=>console.warn('limpiar fotos:',e));
+}
+function empezarLimpio(){
+  _borradorQuieto=true;
+  const ir=()=>location.reload();
+  Promise.race([borrarBorrador(),new Promise(r=>setTimeout(r,2000))]).then(ir,ir);
+}
+$('#btnBorradorSeguir').onclick=()=>avisoBorrador('');
+$('#btnBorradorLimpio').onclick=()=>{
+  const env=leerEnviado();
+  const igual=env&&env.huella&&env.huella===huellaRemito(collect());
+  if(!igual&&!confirm('¿Empezar limpio? Se borra lo cargado en pantalla (fotos, checklist y firmas).'))return;
+  empezarLimpio();
+};
+async function abrirBorrador(){
+  let d=null;
+  try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){console.warn(e);}
+  if(!d){nroLimpio();return;}
+  _borradorQuieto=true;
+  try{
+    if(d.fotosEnIDB){
+      const fs=await Promise.race([idbGet('borrador_fotos'),new Promise((r,x)=>setTimeout(()=>x(new Error('demora')),4000))])
+        .catch(e=>{console.warn('fotos borrador:',e);return null;});
+      if(Array.isArray(fs))(d.equipos||[]).forEach((eq,i)=>{if(Array.isArray(fs[i]))eq.fotos=fs[i];});
+    }
+    const env=leerEnviado();
+    if(env&&env.huella&&env.huella===huellaRemito(d)){
+      await borrarBorrador();nroLimpio();
+      toast('✅ El remito '+(env.nro||'anterior')+' ya se generó. Empezás uno nuevo.',4000);
+      return;
+    }
+    apply(d);
+    const conFotos=(d.equipos||[]).some(e=>(e.fotos||[]).length);
+    if(env)avisoBorrador('⚠️ Esto viene del remito <b>'+esc(env.nro||'anterior')+'</b>, que ya se generó, con cambios de después. Fijate que las fotos y las firmas sean de este.');
+    else if(!d.v43&&conFotos)avisoBorrador('⚠️ Hay un remito cargado de antes'+(d.fecha?' (del '+esc(d.fecha.split('-').reverse().join('/'))+')':'')+'. Si ya lo enviaste, empezá limpio: si no, sus fotos salen en el próximo.');
+  }catch(e){console.warn('abrir borrador:',e);}
+  finally{_borradorQuieto=false;}
+}
+function nroLimpio(){
+  const sig=proximoNroLocal('');
+  if(sig>0&&!$('#remitoNro').value.trim())$('#remitoNro').value=String(sig).padStart(4,'0');
+}
+let _salio=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){_salio=Date.now();guardarBorrador();return;}
+  if(!_salio||Date.now()-_salio<ENV_REPOSO_MS||_borradorQuieto||btnPrint.dataset.busy)return;
+  const env=leerEnviado();
+  if(env&&env.huella&&env.huella===huellaRemito(collect()))empezarLimpio();
+});
 
 function proxSlot(eq){const sk=eq.fotoSkip||{};return SLOTS.findIndex((s,k)=>!(eq.fotos||[]).some(x=>x.slot===k)&&!sk[k]);}
 const cam={idx:-1,slot:-1,stream:null};
@@ -1824,7 +1896,7 @@ $('#camS').onclick=()=>{
   const fl=$('#camF');fl.classList.add('on');setTimeout(()=>fl.classList.remove('on'),60);
   if(navigator.vibrate)try{navigator.vibrate(30);}catch(e){}
   $('#camL').src=src;$('#camL').hidden=false;
-  camGuardar(src);camAvanzar();
+  camGuardar(src);camAvanzar();guardarBorrador();
   qrLeer(c,true,1400).then(ids=>camQrVer(ids,true));
 };
 $('#camX').onclick=camCerrar;
@@ -2133,6 +2205,8 @@ $('#btnNuevoPlantilla').onclick=()=>{
   const cur=$('#remitoNro').value.trim();
   const sig=proximoNroLocal(cur);
   if(sig>0)$('#remitoNro').value=String(sig).padStart(cur.length||4,'0');
+  try{localStorage.removeItem(ENV_KEY);}catch(e){}
+  avisoBorrador('');guardarBorrador();
   currentStep=1;updateWizard();
   toast('Nuevo remito — movimiento: '+$('#mov').value);
 };
@@ -2206,7 +2280,7 @@ function apply(d){
   setClienteActual($('#cliNombre').value);
 }
 
-(function(){const j=localStorage.getItem(KEY);if(j){try{const d=JSON.parse(j);apply(d);if(d.fotosEnIDB)cargarFotosBorrador();}catch(e){console.warn(e);}}})();
+const borradorListo=abrirBorrador().then(()=>{pintarMov();gpsAplicar();});
 pintarMov();
 
 function faltantes(){
@@ -2457,6 +2531,7 @@ btnPrint.onclick=async()=>{
   btnPrint.dataset.busy='1';
 
   const d=collect();
+  const huella=huellaRemito(d);
   guardarBorrador(d);
   const p=$('#printable');
   p.innerHTML=buildPrintable(d);
@@ -2489,7 +2564,8 @@ btnPrint.onclick=async()=>{
       try{ const jsPdfObj=await worker.get('pdf'); pdfB64=jsPdfObj.output('datauristring'); }catch(ePdf){ pdfB64=''; }
       await worker.save();
       toast('✅ PDF descargado');
-      encolarSync(d,pdfB64);
+      const enCola=encolarSync(d,pdfB64);
+      marcarEnviado(d.remitoNro,enCola?huella:'');
       aprenderDniOperador(d);
     }
   } catch(e){
@@ -2587,15 +2663,17 @@ function marcarNroUsado(nro){
 }
 function encolarSync(d,pdfB64){
   marcarNroUsado(d&&d.remitoNro);
-  if(!ERP_SYNC_URL)return;
+  if(!ERP_SYNC_URL)return false;
   const p=buildPayload(d);
   p.syncId=Date.now()+'-'+Math.random().toString(36).slice(2,10);
   p.pdfBase64=(pdfB64&&pdfB64.length<=SYNC_PDF_MAX)?pdfB64:'';
   if(pdfB64&&!p.pdfBase64)console.warn('sync: PDF omitido por tamaño ('+pdfB64.length+' chars)');
   const q=syncQueue();q.push(p);
   try{syncSave(q);}catch(e){}
+  const ok=!!p.pdfBase64&&syncQueue().some(x=>x.syncId===p.syncId);
   syncBadgeUpd();
   trySyncQueue();
+  return ok;
 }
 let _syncing=false;
 async function trySyncQueue(){
